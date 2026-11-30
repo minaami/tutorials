@@ -12,30 +12,29 @@ const bit<16> TYPE_IPV4 = 0x800;
 * a simple LPM (Longest-Prefix Match) IPv4 forwarding pipeline.          *
 * The exercise intentionally leaves TODOs for learners to implement.     *
 *************************************************************************/
-
-typedef bit<9>  egressSpec_t;   // Standard BMv2 uses 9 bits for egress_spec
-typedef bit<48> macAddr_t;      // Ethernet MAC address
-typedef bit<32> ip4Addr_t;      // IPv4 address
+typedef bit<9>  egressSpec_t;   /* Standard BMv2 uses 9 bits for egress_spec 出口番号*/
+typedef bit<48> macAddr_t;      /* Ethernet MAC address＊ */
+typedef bit<32> ip4Addr_t;      /* IPv4 address*/
 
 header ethernet_t {
-    macAddr_t dstAddr;
-    macAddr_t srcAddr;
-    bit<16>   etherType;
+    macAddr_t dstAddr; /*dstination 宛先*/
+    macAddr_t srcAddr; /*sorce 送信元*/
+    bit<16>   etherType; /*中身の種類*/
 }
 
 header ipv4_t {
     bit<4>    version;
-    bit<4>    ihl;
-    bit<8>    diffserv;
-    bit<16>   totalLen;
-    bit<16>   identification;
-    bit<3>    flags;
-    bit<13>   fragOffset;
-    bit<8>    ttl;
-    bit<8>    protocol;
-    bit<16>   hdrChecksum;
-    ip4Addr_t srcAddr;
-    ip4Addr_t dstAddr;
+    bit<4>    ihl; /*Internet Header Length ヘッダの長さ*/
+    bit<8>    diffserv; /*Differentiasted Service 通信の優先度*/
+    bit<16>   totalLen; /*Total Length パケット全体の長さ*/
+    bit<16>   identification; /*分割された荷物を見分ける番号*/
+    bit<3>    flags; /*分割に関する印*/
+    bit<13>   fragOffset; /*Fragment Offset 分割された荷物の位置*/
+    bit<8>    ttl; /*Time to Live 生存時間*/
+    bit<8>    protocol; /*中身の種類(TCP,UDPなど)*/
+    bit<16>   hdrChecksum; /*Header Checksum ヘッダの検査用の数字*/
+    ip4Addr_t srcAddr; /*Sorce Address 送信元のIPアドレス*/
+    ip4Addr_t dstAddr; /*Destination Address 宛先のIPアドレス*/
 }
 
 struct metadata {
@@ -49,6 +48,7 @@ struct headers {
 
 /*************************************************************************
 *********************** P A R S E R  *************************************
+* 届いたパケットを「どの順番で、どのヘッダとして読み取るか」を決める部分
 * New to P4? A typical parser does this:
 *   start -> parse_ethernet
 *   parse_ethernet:
@@ -58,11 +58,13 @@ struct headers {
 * This skeleton leaves the actual states as a TODO to implement later.   *
 *************************************************************************/
 
-parser MyParser(packet_in packet,
-                out headers hdr,
-                inout metadata meta,
-                inout standard_metadata_t standard_metadata) {
+/*MyParserという名前のParserを定義*/
+parser MyParser(packet_in packet, /*入ってきたパケット*/
+                out headers hdr, /*パーサが読み取った結果を書き込む先*/
+                inout metadata meta, /*メタデータ*/
+                inout standard_metadata_t standard_metadata) /*BMv2が用意する標準の情報*/{
 
+    /*読み取りの最初の状態の定義 ToDo*/
     state start {
         /* TODO: add parser logic
          * Suggested outline:
@@ -70,10 +72,19 @@ parser MyParser(packet_in packet,
          *   2) If hdr.ethernet.etherType == TYPE_IPV4 -> parse IPv4
          *   3) Otherwise -> transition accept
          */
-        transition accept;
+         packet.extract(hdr.ethernet); /*パケットの先頭からEthernetヘッダを切り出してhdr.ethernetに格納する。切り出した分だけ読み取り位置が後ろに進む*/
+         transition select(hdr.ethernet.etherType)/*移動を指定する命令 etherTypeがTYPE_IPV4の時はparse_ipv4へ、それ以外の時はacceptで終了*/{
+            TYPE_IPV4: parse_ipv4;
+            default: accept;
+         }
     }
+    
+    state parse_ipv4{
+        packet.extract(hdr.ipv4); /*Ethernetヘッダの位置からIpv4ヘッダを読み込みhdripv4へ格納する ttlやdstAddrなどが使えるようになる*/
+        transition accept; /*Ipv4ヘッダを読み終えたので読み取りを終了する*/
+    }
+    
 }
-
 
 /*************************************************************************
 ************   C H E C K S U M    V E R I F I C A T I O N   *************
