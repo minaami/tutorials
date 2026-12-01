@@ -90,44 +90,67 @@ parser MyParser(packet_in packet, /*入ってきたパケット*/
 
 /*************************************************************************
 ************   C H E C K S U M    V E R I F I C A T I O N   *************
+/*受信したパケットのチェックサムを検証する場所*/
 *************************************************************************/
 
 control MyVerifyChecksum(inout headers hdr, inout metadata meta) {
     apply {  }
 }
 
+/*このブロックは、IPv4 パケットの転送先を決める処理を担当します。
+宛先 IP アドレスを見て、どのポートからどの MAC アドレスに送るかを決定します。
+この演習の中心部分です。*/
 
 /*************************************************************************
 **************  I N G R E S S   P R O C E S S I N G   *******************
 * High-level intent:
-*   - Do an LPM lookup on IPv4 dstAddr
-*   - On hit, call ipv4_forward(next-hop MAC, output port)
+*   - Do an LPM lookup on IPv4 dstAddr 
+　　　　Ipv4の宛先アドレスで最長一致検索を行う
+*   - On hit, call ipv4_forward(next-hop MAC, output port) 
+　　　　テーブルに一致したらipv4_forwardを呼び、次ホップのMACと出力ポートを渡す
 *   - Otherwise, drop or NoAction (as configured)                         *
+　　　　一致しなかった場合、dropかNoActionか選べる
 *************************************************************************/
 
-control MyIngress(inout headers hdr,
-                  inout metadata meta,
-                  inout standard_metadata_t standard_metadata) {
+control MyIngress(inout headers hdr,/*Parserが抽出したheader*/
+                  inout metadata meta,/*ユーザ定義のメタデータ*/
+                  inout standard_metadata_t standard_metadata /*スイッチ全体の情報(入力ポート、出力ポートなど)*/) {
+                    /*inout は読み書きが可能で変更が呼び出し元に反映される という意味*/
 
-    action drop() {
-        mark_to_drop(standard_metadata);
+    action drop() /*パケットを廃棄するだけの処理*/{
+        mark_to_drop(standard_metadata); /*このパケットを送信対象から外すことを支持する*/
     }
 
     /*********************************************************************
      * NOTE FOR NEW READERS:
      * 'ipv4_forward(dstAddr, port)' is invoked by table 'ipv4_lpm'.
+            ipv4_forward は、P4 プログラム内で直接呼ばれるのではなく、ipv4_lpm テーブルのエントリが一致したときに呼ばれます。
      *
      * The values for 'dstAddr' and 'port' are *action data* supplied by
      * the control plane when it installs entries in 'ipv4_lpm'.
+            引数の値は P4 コードには書かれていません。
+            コントロールプレーン（simple_switch_CLI など）が、テーブルにエントリを登録するときに決めて渡します。
+            P4 コードは「引数を受け取って何をするか」を定義するだけです。
      *
      * They mean:
      *   - dstAddr  => Ethernet destination MAC for the next hop
+            次ホップの宛先 MAC アドレス
      *   - port     => output port (ultimately written to standard_metadata.egress_spec)
+            出力ポート番号
      *
      * Example (BMv2 simple_switch_CLI):
      *   table_add ipv4_lpm ipv4_forward 10.0.1.1/32 => 00:00:00:00:01:00 1
+| 部分                  | 意味 
+| table_add ipv4_lpm    | テーブル ipv4_lpm にエントリを追加 |
+| ipv4_forward          | 一致時に呼ぶアクション |
+| 10.0.1.1/32           | 照合する宛先 IP（/32 なので完全一致） |
+| =>                    | 以降がアクションの引数であることを示す区切り |
+| 00:00:00:00:01:00     | dstAddr に渡される MAC |
+| 1                     | port に渡される出力ポート |
      * which passes MAC=00:00:00:00:01:00 and PORT=1 as action parameters
      * into ipv4_forward(dstAddr, port).
+        つまり「宛先 IP が 10.0.1.1 のパケットは、
+        MAC 00:00:00:00:01:00 宛てに、ポート 1 から出す」というルールになります。
      *********************************************************************/
     action ipv4_forward(macAddr_t dstAddr, egressSpec_t port) {
         /*
