@@ -157,11 +157,20 @@ control MyIngress(inout headers hdr,/*Parserが抽出したheader*/
             Action function for forwarding IPv4 packets.
 
             TODO: Implement the forwarding steps, for example:
-              - standard_metadata.egress_spec = port;
-              - hdr.ethernet.dstAddr = dstAddr;
-              - (optionally) set hdr.ethernet.srcAddr to the switch MAC for 'port'
-              - adjust IPv4 TTL and checksums as needed
+              - standard_metadata.egress_spec = port;出力ポートの設定
+              - hdr.ethernet.dstAddr = dstAddr;宛先MACの書き換え
+              - (optionally) set hdr.ethernet.srcAddr to the switch MAC for 'port'送信元MACの書き換え（任意）
+              - adjust IPv4 TTL and checksums as needed TTLの減算
         */
+        /*出力ポートの設定*/
+        standard_metadata.egress_spec = port;
+        
+        /*宛先MACアドレスと次ホップのものへ書き換える*/
+        hdr.ethernet.dstAddr = dstAddr;
+
+        /*Ipv4のTTLを1減らす*/
+        hdr.ipv4.ttl = hdr.ipv4.ttl - 1;
+
     }
 
     /*********************************************************************
