@@ -4,7 +4,7 @@
 #include <core.p4>
 #include <v1model.p4>
 
-const bit<16> TYPE_IPV4 = 0x800;
+const bit<16> TYPE_IPV4 = 0x800; /*IPv4のパケット番号の定義*/
 
 /*************************************************************************
 *********************** H E A D E R S  ***********************************
@@ -12,6 +12,7 @@ const bit<16> TYPE_IPV4 = 0x800;
 * a simple LPM (Longest-Prefix Match) IPv4 forwarding pipeline.          *
 * The exercise intentionally leaves TODOs for learners to implement.     *
 *************************************************************************/
+
 typedef bit<9>  egressSpec_t;   /* Standard BMv2 uses 9 bits for egress_spec 出口番号*/
 typedef bit<48> macAddr_t;      /* Ethernet MAC address＊ */
 typedef bit<32> ip4Addr_t;      /* IPv4 address*/
@@ -85,6 +86,7 @@ parser MyParser(packet_in packet, /*入ってきたパケット*/
     }
     
 }
+
 
 /*************************************************************************
 ************   C H E C K S U M    V E R I F I C A T I O N   *************
