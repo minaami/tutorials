@@ -165,7 +165,7 @@ control MyIngress(inout headers hdr,/*Parserが抽出したheader*/
         /*出力ポートの設定*/
         standard_metadata.egress_spec = port;
         
-        /*宛先MACアドレスと次ホップのものへ書き換える*/
+        /*宛先MACアドレスを次ホップのものへ書き換える*/
         hdr.ethernet.dstAddr = dstAddr;
 
         /*Ipv4のTTLを1減らす*/
@@ -176,29 +176,39 @@ control MyIngress(inout headers hdr,/*Parserが抽出したheader*/
     /*********************************************************************
      * LPM table for IPv4:
      *   - Matches on hdr.ipv4.dstAddr using longest-prefix match (lpm)
+            hdr.ipv4.dstAddrを対象に、最長一致（LPM）で照合する
      *   - On hit, calls ipv4_forward with *action data* populated by the
      *     control plane when it installs the table entry.
+            ヒットしたときは、テーブルエントリを登録するときにコントロールプレーンが設定した
+            アクションデータを使ってipv4_forwardを呼び出す
      *********************************************************************/
     table ipv4_lpm {
+        /*key:何を見て照合するか*/
         key = {
             hdr.ipv4.dstAddr: lpm;
         }
+        /*actions：実行を許可するアクションの一覧*/
         actions = {
             ipv4_forward;
             drop;
             NoAction;
         }
-        size = 1024;
-        default_action = NoAction();
+        size = 1024;/*登録できるエントリの最大数*/
+        default_action = NoAction();/*１件も一致しなかったときに実行するアクション*/
     }
 
     apply {
-        /* TODO: fix ingress control logic
+        /* TODO: fix ingress control logic　Ingressの制御ロジックを修正すること
          *  - Good practice: apply ipv4_lpm only when the IPv4 header is valid, e.g.:
          *      if (hdr.ipv4.isValid()) { ipv4_lpm.apply(); }
+                推奨：ipv4_lpm は IPv4 ヘッダが有効な場合だけ適用する。
+                例： if (hdr.ipv4.isValid()) { ipv4_lpm.apply(); }
          *    This skeleton currently applies unconditionally for the exercise.
+                この骨組みでは、演習のために無条件に適用している。
          */
-        ipv4_lpm.apply();
+         if (hdr.ipv4.isValid()){
+            ipv4_lpm.apply();
+         }
     }
 }
 
@@ -207,10 +217,13 @@ control MyIngress(inout headers hdr,/*Parserが抽出したheader*/
 * Often used for queue marks, mirroring, or post-routing edits.          *
 *************************************************************************/
 
-control MyEgress(inout headers hdr,
-                 inout metadata meta,
-                 inout standard_metadata_t standard_metadata) {
+control MyEgress(inout headers hdr,/*ヘッダ情報（ethernet、ipv4）。inout なので変更が後段に反映される*/
+                 inout metadata meta,/*ユーザー定義のメタデータ（今回は空の構造体）*/
+                 inout standard_metadata_t standard_metadata/*スイッチが管理する情報（出力ポート、パケット長など）*/) {
     apply {  }
+    /*ブロックの中身は空です。
+    つまり、現在の実装では Egress で何も行わず、
+    パケットはそのまま次の段階（ComputeChecksum、Deparser）へ進みます。*/
 }
 
 /*************************************************************************
