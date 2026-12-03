@@ -206,6 +206,8 @@ control MyIngress(inout headers hdr,/*Parserが抽出したheader*/
          *    This skeleton currently applies unconditionally for the exercise.
                 この骨組みでは、演習のために無条件に適用している。
          */
+
+         /*"apply"について完全には理解できていない*/
          if (hdr.ipv4.isValid()){
             ipv4_lpm.apply();
          }
@@ -229,6 +231,7 @@ control MyEgress(inout headers hdr,/*ヘッダ情報（ethernet、ipv4）。inou
 /*************************************************************************
 *************   C H E C K S U M    C O M P U T A T I O N   **************
 * This block shows how to compute IPv4 header checksum when needed.      *
+Pv4 ヘッダのチェックサム（hdrChecksum）を計算し直す
 *************************************************************************/
 
 control MyComputeChecksum(inout headers hdr, inout metadata meta) {
@@ -255,8 +258,11 @@ control MyComputeChecksum(inout headers hdr, inout metadata meta) {
 /*************************************************************************
 ***********************  D E P A R S E R  *******************************
 * The deparser serializes headers back onto the packet in order.         *
+P4 プログラムの処理を終えたヘッダ情報を、ネットワークに送り出すバイト列に戻す部分です。
+Parser の逆の働きをします。
 *************************************************************************/
 
+/*metadata が引数にないのは、Deparser がヘッダだけを扱うためです*/
 control MyDeparser(packet_out packet, in headers hdr) {
     apply {
         /*
@@ -264,7 +270,11 @@ control MyDeparser(packet_out packet, in headers hdr) {
             packet.emit(hdr.ethernet);
             packet.emit(hdr.ipv4);   // per P4_16 spec, emit appends a header
                                      // only if it is valid; no 'if' needed.
+                                    P4_16 仕様では、emit はヘッダが有効な場合にのみ
+                                    追加されるため、'if' は不要です。
         */
+        packet.emit(hdr.ethernet);
+        packet.emit(hdr.ipv4);
     }
 }
 
